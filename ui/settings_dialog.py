@@ -17,7 +17,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
- main
+from core import autostart, hardware, local_mt, models, secret_store
 from core.__version__ import __version__
 from core.shortcuts import HOTKEY_DEFAULTS, parse_hotkey
 from core.ocr import DEFAULT_BACKEND, easyocr_available, resolve_backend

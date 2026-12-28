@@ -89,7 +89,9 @@ from ui.history_panel import HistoryPanel
 from ui.settings_dialog import SettingsDialog
 from ui.theme import apply_theme
 from ui.tray import SystemTray
- main
+from ui.update_checker import UpdateChecker
+from core import secret_store, updates
+from core.paths import config_path, history_path, log_path, user_data_dir, ensure_user_config
 from utils.dpi_geometry import logical_to_native
 
 # Уровень логирования — переключается переменной окружения TRANSLATEX_LOG=DEBUG
@@ -135,7 +137,10 @@ def load_config() -> configparser.ConfigParser:
     config = configparser.ConfigParser()
     if CONFIG_PATH.exists():
         config.read(str(CONFIG_PATH), encoding="utf-8")
- main
+        # Ключ DeepL от прежних версий лежал открытым текстом — шифруем (DPAPI).
+        secret_store.migrate_config_file(config, CONFIG_PATH)
+    # Обучение показываем только на чистой установке, не после обновления.
+    first_run = not config.has_section("general")
     migrate_hotkeys(config)
     defaults = {
         "general": {
@@ -184,7 +189,13 @@ def load_config() -> configparser.ConfigParser:
             # по кэшированным боксам, полный detect каждый 3-й прогон)
             "detector_skip": "true",
         },
- main
+        "ui": {
+            "theme": "auto",  # auto | light | dark (U3)
+            "onboarding_done": "false" if first_run else "true",
+        },
+        # Раз в сутки смотреть последний релиз на GitHub и показывать
+        # «доступна версия X» в трее. false — не проверять.
+        "updates": {"check": "true"},
     }
     for section, values in defaults.items():
         if not config.has_section(section):
@@ -284,6 +295,12 @@ class App(QObject):
         self._register_hotkeys()
         self._show_default_frame()
         self._qapp.aboutToQuit.connect(self._shutdown)
+
+        self._update_checker = UpdateChecker(self)
+        self._update_checker.update_available.connect(self._tray.set_update_available)
+        if updates.is_enabled(config):
+            self._update_checker.start()
+
         if not config.getboolean("ui", "onboarding_done", fallback=True):
             # После старта цикла событий: рамка уже на экране, диалог — поверх.
             QTimer.singleShot(0, self._show_onboarding)
@@ -316,11 +333,6 @@ class App(QObject):
             self._tray.notify(AUTO_LANGUAGE_HINT)
             if self._frame.isVisible():
                 self._frame.show_toast("Текст не распознан — выберите исходный язык")
-
-        self._update_checker = UpdateChecker(self)
-        self._update_checker.update_available.connect(self._tray.set_update_available)
-        if updates.is_enabled(config):
-            self._update_checker.start()
 
     # ── Overlay: режим окна и пересоздание ────────────────────────────
 

@@ -42,8 +42,8 @@ deepl_api_key.txt
 .EasyOCR/
 *.pth.tar
 
-# Временные файлы Cascade/Windsurf
-.windsurf/cache/
+# Локальные правила и сценарии ИИ-ассистента IDE (Cascade/Windsurf)
+.windsurf/
 
 # Локальные PID/error файлы фоновых процессов сборки
 *.pid
